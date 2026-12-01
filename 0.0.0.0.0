@@ -1,3 +1,51 @@
+***BOC--UJWAL--01.12.2026
+*&---------------------------------------------------------------------*
+*& Form GET_COUNTRY_NAME - T005T-LANDX50 (fallback LANDX / key)
+*&---------------------------------------------------------------------*
+FORM get_country_name USING    iv_land1 TYPE land1
+                      CHANGING cv_landx TYPE char50.
+  DATA: lv_landx50 TYPE t005t-landx50,
+        lv_landx   TYPE t005t-landx.
+
+  CLEAR cv_landx.
+  CHECK iv_land1 IS NOT INITIAL.
+
+  SELECT SINGLE landx50 landx
+    FROM t005t
+    INTO (lv_landx50, lv_landx)
+    WHERE spras = sy-langu
+      AND land1 = iv_land1.
+  IF sy-subrc <> 0.
+    SELECT SINGLE landx50 landx
+      FROM t005t
+      INTO (lv_landx50, lv_landx)
+      WHERE spras = 'E'
+        AND land1 = iv_land1.
+  ENDIF.
+
+  IF lv_landx50 IS NOT INITIAL.
+    cv_landx = lv_landx50.
+  ELSEIF lv_landx IS NOT INITIAL.
+    cv_landx = lv_landx.
+  ELSE.
+    cv_landx = iv_land1.
+  ENDIF.
+ENDFORM.
+***EOC--UJWAL--01.12.2026
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 *BOC--Code Added--Ujwal--01.12.2026.
     IF lv_bukrs = '1060' AND nast-kappl = 'V3'.
       LOOP AT gt_final ASSIGNING FIELD-SYMBOL(<ls_final>).
