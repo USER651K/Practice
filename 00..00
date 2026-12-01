@@ -1,3 +1,83 @@
+*BOC--CODE ADDED--UJWAL--17.11.2026. (BA-5774)
+    gv_manual_run = xsdbool( s_aufnr[] IS NOT INITIAL ).
+*EOC--CODE ADDED--UJWAL--17.11.2026. (BA-5774)
+
+
+
+
+
+
+*BOC--CODE ADDED--UJWAL--01.12.2026. (BA-5774)
+*   Scheduled run: also pick up orders still FAILED in ZPP_CO02_LOCK
+    SELECT DISTINCT aufnr FROM zpp_co02_lock
+      WHERE status = 'FAILED'
+      INTO TABLE @DATA(lt_failed_ord).
+
+    IF lt_failed_ord IS NOT INITIAL.
+      SELECT a~aufnr, a~zmrp, a~aedat, b~plnbez, b~werks, b~gmein, b~auart,
+             b~gstrp, b~zzport, b~zonttype, c~objnr, d~lgort, d~charg,
+             d~psmng, d~amein
+        FROM aufk AS a
+        INNER JOIN caufv AS b ON a~aufnr = b~aufnr
+        INNER JOIN afpo  AS d ON b~aufnr = d~aufnr
+        INNER JOIN jest  AS c ON b~objnr = c~objnr
+        FOR ALL ENTRIES IN @lt_failed_ord
+        WHERE a~aufnr = @lt_failed_ord-aufnr
+          AND a~werks IN @lr_plant
+          AND a~auart IN @lr_order
+          AND a~autyp = '10'
+          AND c~inact = ' '
+          AND c~stat  = 'I0002'
+        APPENDING CORRESPONDING FIELDS OF TABLE @it_aufk.  "#EC CI_NO_TRANSFORM
+
+      SORT it_aufk BY aufnr.
+      DELETE ADJACENT DUPLICATES FROM it_aufk COMPARING aufnr.
+    ENDIF.
+*EOC--CODE ADDED--UJWAL--01.12.2026. (BA-5774)
+
+
+
+
+
+
+
+
+      LOOP AT it_sentonce INTO DATA(ls_sentonce).
+        DELETE gt_prodorder WHERE orderno = ls_sentonce-orderno
+        AND work_center = ls_sentonce-work_center
+        AND quantity = ls_sentonce-quantity.
+*BOC--CODE ADDED--UJWAL--01.12.2026. (BA-5774)
+        IF sy-subrc = 0.
+          UPDATE zpp_co02_lock SET status = 'SUCCESS'
+            WHERE aufnr  = @ls_sentonce-orderno
+              AND status = 'FAILED'.                    "#EC CI_IMUD_NESTED
+        ENDIF.
+*EOC--CODE ADDED--UJWAL--01.12.2026. (BA-5774)
+      ENDLOOP.
+
+
+
+
+
+
+
+*BOC--CODE ADDED--UJWAL--01.12.2026. (BA-5774)
+    IF gt_prodorderf IS INITIAL.
+      CONTINUE.
+    ENDIF.
+*EOC--CODE ADDED--UJWAL--01.12.2026. (BA-5774)
+
+
+
+
+
+
+
+
+
+
+
+
 READ TABLE lt_afru INTO DATA(ls_afru_dt)
          WITH KEY rmzhl = ls_afwd-rmzhl.
     IF sy-subrc = 0.
@@ -8,8 +88,6 @@ READ TABLE lt_afru INTO DATA(ls_afru_dt)
       CONCATENATE 'Confirmed on' lv_date 'at' lv_time 'hrs'
              INTO gv_conf_date SEPARATED BY space.
     ENDIF.
-
-
 
 
 
