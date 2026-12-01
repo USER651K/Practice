@@ -1,3 +1,263 @@
+FORM modify_screen.
+  LOOP AT SCREEN.
+    IF screen-group1 = 'EML'.
+      IF rb_prnt = 'X'.
+        screen-active = '0'.
+      ELSE.
+        screen-active = '1'.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDIF.
+  ENDLOOP.
+ENDFORM.
+
+
+
+
+
+***BOC--UJWAL--01.12.2026 Only default e-mail ID (FLGDEFAULT = X)
+    SELECT smtp_addr
+      FROM adr6
+      INTO TABLE cs_out-mail
+      WHERE addrnumber = lv_adrnr
+        AND persnumber = space
+        AND flgdefault = 'X'.
+***EOC--UJWAL--01.12.2026
+
+
+
+
+
+
+        lv_msg      TYPE bapi_msg,
+        lv_sender   TYPE ad_smtpadr.          "+UJWAL 01.12.2026
+
+
+
+
+
+
+***BOC--UJWAL--01.12.2026 Sender = e-mail ID of logged-in user (SU01)
+  PERFORM get_sender_mail CHANGING lv_sender.
+  IF lv_sender IS INITIAL.
+    lv_subrc = 4.
+    lv_msg   = 'No e-mail ID maintained for your user in SU01'(m39).
+    LOOP AT gt_out INTO ls_out.
+      PERFORM log_out USING ls_out lv_subrc lv_msg.
+    ENDLOOP.
+    RETURN.
+  ENDIF.
+***EOC--UJWAL--01.12.2026
+
+
+
+
+
+
+
+
+
+    PERFORM send_mail USING ls_out lv_pdf lt_to lt_cc lv_sender   "UJWAL 01.12.2026
+                      CHANGING lv_subrc lv_msg.
+
+
+
+
+
+*&---------------------------------------------------------------------*
+*& Form SEND_MAIL - CL_BCS with PDF attachment
+*&---------------------------------------------------------------------*
+FORM send_mail USING    is_out    TYPE ty_out
+                        iv_pdf    TYPE xstring
+                        it_to     TYPE ty_t_mail
+                        it_cc     TYPE ty_t_mail
+                        iv_sender TYPE ad_smtpadr      "+UJWAL 01.12.2026
+               CHANGING cv_subrc  TYPE sysubrc
+                        cv_msg    TYPE bapi_msg.
+
+  DATA: lo_send   TYPE REF TO cl_bcs,
+        lo_doc    TYPE REF TO cl_document_bcs,
+        lo_sender TYPE REF TO cl_sapuser_bcs,
+        lo_rcpt   TYPE REF TO if_recipient_bcs,
+        lx_bcs    TYPE REF TO cx_bcs,
+        lt_body   TYPE soli_tab,
+        ls_body   TYPE soli,
+        lt_solix  TYPE solix_tab,
+        lv_subj   TYPE so_obj_des,
+        lv_att    TYPE so_obj_des,
+        lv_size   TYPE so_obj_len,
+        lv_mail   TYPE ad_smtpadr,
+        lv_sent   TYPE os_boolean,
+        lv_title  TYPE string,
+        lv_doctxt TYPE char30.                         "+UJWAL 01.12.2026
+
+  cv_subrc = 4.
+  CLEAR cv_msg.
+
+***BOC--UJWAL--01.12.2026 Mail format as per solution document
+* Document description for subject / body
+  CASE is_out-hdr-blart.
+    WHEN 'DG'.
+      lv_doctxt = 'Tax Credit Note'(t05).
+    WHEN 'KG'.
+      lv_doctxt = 'Tax Debit Note'(t06).
+    WHEN OTHERS.                                       " DR / KR
+      lv_doctxt = 'Tax Invoice'(t04).
+  ENDCASE.
+
+* Subject e.g. "Tax Invoice - 500000182"
+  CONCATENATE lv_doctxt '-' is_out-hdr-belnr
+         INTO lv_subj SEPARATED BY space.
+
+* Attachment name e.g. TAX_INVOICE_500000182_2022
+  lv_title = is_out-hdr-title.
+  REPLACE ALL OCCURRENCES OF ` ` IN lv_title WITH `_`.
+  CONCATENATE lv_title '_' is_out-hdr-belnr '_' is_out-hdr-gjahr
+         INTO lv_att.
+
+* Body
+  ls_body-line = 'Dear Sir/Ma''am,'(b11).
+  APPEND ls_body TO lt_body.
+  CLEAR ls_body.
+  APPEND ls_body TO lt_body.
+
+  CONCATENATE 'Attached is the'(b12) lv_doctxt
+         INTO ls_body-line SEPARATED BY space.
+  CONCATENATE ls_body-line '.' INTO ls_body-line.
+  APPEND ls_body TO lt_body.
+  CLEAR ls_body.
+  APPEND ls_body TO lt_body.
+
+  ls_body-line = 'If you have any questions or require further clarification, please feel free to reach out.'(b13).
+  APPEND ls_body TO lt_body.
+  CLEAR ls_body.
+  APPEND ls_body TO lt_body.
+
+  ls_body-line = 'Regards,'(b06).
+  APPEND ls_body TO lt_body.
+  CLEAR ls_body.
+  APPEND ls_body TO lt_body.
+
+  ls_body-line = iv_sender.                            " Sender mail ID
+  APPEND ls_body TO lt_body.
+  CLEAR ls_body.
+  APPEND ls_body TO lt_body.
+
+  ls_body-line = is_out-hdr-comp_name.                 " T001-BUTXT
+  APPEND ls_body TO lt_body.
+***EOC--UJWAL--01.12.2026
+
+  TRY.
+      lo_send = cl_bcs=>create_persistent( ).
+
+      lo_doc = cl_document_bcs=>create_document(
+                 i_type    = 'RAW'
+                 i_text    = lt_body
+                 i_subject = lv_subj ).
+
+      lt_solix = cl_bcs_convert=>xstring_to_solix( iv_xstring = iv_pdf ).
+      lv_size  = xstrlen( iv_pdf ).
+
+      lo_doc->add_attachment(
+        i_attachment_type    = 'PDF'
+        i_attachment_subject = lv_att
+        i_attachment_size    = lv_size
+        i_att_content_hex    = lt_solix ).
+
+      lo_send->set_document( lo_doc ).
+
+*     Sender = logged-in SAP user (uses SU01 e-mail address)
+      lo_sender = cl_sapuser_bcs=>create( sy-uname ).
+      lo_send->set_sender( lo_sender ).
+
+      LOOP AT it_to INTO lv_mail.
+        lo_rcpt = cl_cam_address_bcs=>create_internet_address( lv_mail ).
+        lo_send->add_recipient( i_recipient = lo_rcpt
+                                i_express   = 'X' ).
+      ENDLOOP.
+
+      LOOP AT it_cc INTO lv_mail.
+        lo_rcpt = cl_cam_address_bcs=>create_internet_address( lv_mail ).
+        lo_send->add_recipient( i_recipient = lo_rcpt
+                                i_express   = 'X'
+                                i_copy      = 'X' ).
+      ENDLOOP.
+
+      lo_send->set_send_immediately( 'X' ).
+      lv_sent = lo_send->send( i_with_error_screen = space ).
+
+      IF lv_sent = 'X'.
+        COMMIT WORK.
+        cv_subrc = 0.
+        cv_msg   = 'E-mail sent successfully'(m37).
+      ELSE.
+        ROLLBACK WORK.
+        cv_msg   = 'E-mail could not be sent'(m38).
+      ENDIF.
+
+    CATCH cx_bcs INTO lx_bcs.
+      ROLLBACK WORK.
+      cv_msg = lx_bcs->get_text( ).
+  ENDTRY.
+ENDFORM.
+
+
+
+
+
+
+***BOC--UJWAL--01.12.2026
+*&---------------------------------------------------------------------*
+*& Form GET_SENDER_MAIL - e-mail ID of logged-in user (USR21 -> ADR6)
+*&---------------------------------------------------------------------*
+FORM get_sender_mail CHANGING cv_mail TYPE ad_smtpadr.
+  DATA: lv_persnumber TYPE usr21-persnumber,
+        lv_addrnumber TYPE usr21-addrnumber.
+
+  CLEAR cv_mail.
+
+  SELECT SINGLE persnumber addrnumber
+    FROM usr21
+    INTO (lv_persnumber, lv_addrnumber)
+    WHERE bname = sy-uname.
+  CHECK sy-subrc = 0.
+
+  SELECT smtp_addr
+    FROM adr6
+    INTO cv_mail
+    UP TO 1 ROWS
+    WHERE addrnumber = lv_addrnumber
+      AND persnumber = lv_persnumber
+    ORDER BY flgdefault DESCENDING consnumber ASCENDING.
+  ENDSELECT.
+ENDFORM.
+***EOC--UJWAL--01.12.2026
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ***BOC--UJWAL--01.12.2026
 *&---------------------------------------------------------------------*
 *& Form GET_COUNTRY_NAME - T005T-LANDX50 (fallback LANDX / key)
