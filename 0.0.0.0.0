@@ -1,3 +1,64 @@
+***BOC--UJWAL--02.12.2026 Internal recipients directly from TVARVC
+  PERFORM get_internal_mails CHANGING lt_int.
+  IF lt_int IS INITIAL.
+    lv_subrc = 4.
+    lv_msg   = 'No internal e-mail IDs maintained in TVARVC'(m44).
+    LOOP AT gt_out INTO ls_out.
+      PERFORM log_out USING ls_out lv_subrc lv_msg.
+    ENDLOOP.
+    RETURN.
+  ENDIF.
+***EOC--UJWAL--02.12.2026
+
+
+
+
+
+***BOC--UJWAL--02.12.2026
+*&---------------------------------------------------------------------*
+*& Form GET_INTERNAL_MAILS - internal team IDs from TVARVC
+*&---------------------------------------------------------------------*
+FORM get_internal_mails CHANGING ct_int TYPE ty_t_mail.
+  DATA: lt_tvarvc TYPE STANDARD TABLE OF tvarvc,
+        ls_tvarvc TYPE tvarvc,
+        lv_mail   TYPE ad_smtpadr.
+
+  REFRESH ct_int.
+
+  SELECT * FROM tvarvc INTO TABLE lt_tvarvc
+    WHERE name = gc_tvarv_mail
+      AND type = 'S'.
+
+  LOOP AT lt_tvarvc INTO ls_tvarvc WHERE low <> space.
+    lv_mail = ls_tvarvc-low.
+    CONDENSE lv_mail NO-GAPS.
+    IF lv_mail CA '@'.
+      APPEND lv_mail TO ct_int.
+    ENDIF.
+  ENDLOOP.
+
+  SORT ct_int.
+  DELETE ADJACENT DUPLICATES FROM ct_int.
+ENDFORM.
+***EOC--UJWAL--02.12.2026
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 FORM modify_screen.
   LOOP AT SCREEN.
     IF screen-group1 = 'EML'.
