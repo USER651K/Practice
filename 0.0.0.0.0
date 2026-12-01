@@ -1,11 +1,28 @@
 *BOC--Code Added--Ujwal--01.12.2026.
-DATA: lv_objky_orig TYPE nast-objky,
-      lv_aubel      TYPE vbrp-aubel.
+    IF lv_bukrs = '1060' AND nast-kappl = 'V3'.
+      LOOP AT gt_final ASSIGNING FIELD-SYMBOL(<ls_final>).
+        IF <ls_final>-netwr IS INITIAL.
+          READ TABLE lt_data INTO DATA(ls_data_1060)
+            WITH KEY matnr = <ls_final>-matnr.
+          IF sy-subrc = 0.
+            <ls_final>-netwr  = ls_data_1060-netwr.
+            <ls_final>-amount = ls_data_1060-netwr.
+            CLEAR <ls_final>-discount.
+            IF <ls_final>-kwmeng IS NOT INITIAL.
+              <ls_final>-rate_ctn = ls_data_1060-netwr / <ls_final>-kwmeng.
+            ENDIF.
+          ENDIF.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
 *EOC--Code Added--Ujwal--01.12.2026.
 
 
 
-
+*BOC--Code Added--Ujwal--01.12.2026.
+DATA: lv_objky_orig TYPE nast-objky,
+      lv_aubel      TYPE vbrp-aubel.
+*EOC--Code Added--Ujwal--01.12.2026.
 
 
 *BOC--Code Added--Ujwal--01.12.2026.
