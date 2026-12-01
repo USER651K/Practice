@@ -1,3 +1,80 @@
+*BOC--Code Added--Ujwal--01.12.2026.
+DATA: lv_objky_orig TYPE nast-objky,
+      lv_aubel      TYPE vbrp-aubel.
+*EOC--Code Added--Ujwal--01.12.2026.
+
+
+
+
+
+
+*BOC--Code Added--Ujwal--01.12.2026.
+  CLEAR: lv_bukrs, lv_objky_orig, lv_aubel.
+
+  IF nast-kappl = 'V3'.                    " Billing document (VF03)
+    lv_objky_orig = nast-objky.
+
+    SELECT SINGLE bukrs FROM vbrk
+      INTO @lv_bukrs
+      WHERE vbeln = @lv_objky_orig.
+
+    SELECT aubel FROM vbrp
+      INTO @lv_aubel
+      UP TO 1 ROWS
+      WHERE vbeln = @lv_objky_orig
+      ORDER BY posnr.
+    ENDSELECT.
+
+    IF lv_aubel IS INITIAL.                " No order reference
+      retcode = 1.
+      RETURN.
+    ENDIF.
+
+    nast-objky = lv_aubel.                 " Old logic now reads the order
+  ELSE.                                    " Quotation / order (VA23, VA03)
+    SELECT SINGLE bukrs_vf FROM vbak
+      INTO @lv_bukrs
+      WHERE vbeln = @nast-objky.
+  ENDIF.
+
+  PERFORM get_data.
+
+  IF lv_objky_orig IS NOT INITIAL.         " Restore billing number
+    nast-objky = lv_objky_orig.
+  ENDIF.
+*EOC--Code Added--Ujwal--01.12.2026.
+
+
+
+
+
+
+
+IF lv_bukrs = '1060' AND nast-kappl = 'V3'.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 *BOC--CODE ADDED--UJWAL--27.11.2026. (BA-5951)
 *&---------------------------------------------------------------------*
 *& Form VALIDATE_BATCH
