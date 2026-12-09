@@ -1,3 +1,334 @@
+*&---------------------------------------------------------------------*
+*& Form ZF_VALIDATE_ADD_PRODLINE
+*&---------------------------------------------------------------------*
+*  Line  : mandatory, numeric 1-99, no leading zero  (UAT 09.12.2026)
+*  Desc. : mandatory
+*----------------------------------------------------------------------*
+FORM zf_validate_add_prodline.
+
+  CONSTANTS: lc_digits TYPE char10 VALUE '0123456789',
+             lc_zero   TYPE char1  VALUE '0',
+             lc_msg_e  TYPE char1  VALUE 'E'.
+
+  DATA: lv_msg  TYPE string,
+        lv_line TYPE string.
+
+* Row cleared completely by the user -> nothing to validate
+  IF ztpp_addprodline-prod_line      IS INITIAL
+ AND ztpp_addprodline-prod_line_desc IS INITIAL.
+    RETURN.
+  ENDIF.
+
+  IF ztpp_addprodline-prod_line IS INITIAL.
+    lv_msg = 'Enter Production Line'(e05).
+    MESSAGE lv_msg TYPE lc_msg_e.
+  ENDIF.
+
+***BOC--UJWAL--09.12.2026 BA-5396 UAT - numeric 1-99 only
+* String copy: no trailing blank of the CHAR2 field in the check
+  lv_line = ztpp_addprodline-prod_line.
+  IF lv_line CN lc_digits
+  OR lv_line(1) = lc_zero.
+    lv_msg = 'Production Line must be a number from 1 to 99'(e08).
+    MESSAGE lv_msg TYPE lc_msg_e.
+  ENDIF.
+***EOC--UJWAL--09.12.2026 BA-5396 UAT
+
+  IF ztpp_addprodline-prod_line_desc IS INITIAL.
+    lv_msg = 'Enter Production Line Description'(e09).
+    MESSAGE lv_msg TYPE lc_msg_e.
+  ENDIF.
+
+ENDFORM.
+
+
+
+
+
+
+
+
+
+Production Line must be a number from 1 to 99
+
+
+
+
+
+
+
+
+***BOC--UJWAL--09.12.2026 BA-5396 UAT
+* Order type / plant of the order on CO11N, filled in ZXCOFU23,
+* used by module ZM_CHECK_PROD_LINE (subscreen 0910 PAI)
+DATA: gv_zz_auart TYPE aufk-auart,
+      gv_zz_werks TYPE aufk-werks.
+***EOC--UJWAL--09.12.2026 BA-5396 UAT
+
+
+
+
+
+
+*----------------------------------------------------------------------*
+*   INCLUDE ZXCOFZZZ  - Customer modules / subroutines of SAPLXCOF
+*----------------------------------------------------------------------*
+***BOC--UJWAL--09.12.2026 BA-5396 UAT
+*&---------------------------------------------------------------------*
+*&      Module  ZM_CHECK_PROD_LINE  INPUT   (screen 0910, CHAIN)
+*&---------------------------------------------------------------------*
+* Wrong Production Line -> error message (type E) inside CHAIN:
+* Shift/Line stay input-ready, all other functions (Save = BU,
+* Goods Movements = MB03, ...) are blocked until the line is corrected.
+* The Goods Movements screen (Save = WEIT) cannot be reached with a
+* wrong line, so WEIT is covered as well.
+*----------------------------------------------------------------------*
+MODULE zm_check_prod_line INPUT.
+  PERFORM zf_check_prod_line_pai.
+ENDMODULE.
+
+*&---------------------------------------------------------------------*
+*& Form ZF_CHECK_PROD_LINE_PAI
+*&---------------------------------------------------------------------*
+FORM zf_check_prod_line_pai.
+
+  CONSTANTS: lc_tcode_co11n TYPE sy-tcode VALUE 'CO11N',
+             lc_caufvd      TYPE char20   VALUE '(SAPLCORU_S)CAUFVD',
+             lc_comp_auart  TYPE char5    VALUE 'AUART',
+             lc_comp_werks  TYPE char5    VALUE 'WERKS',
+             lc_msg_e       TYPE char1    VALUE 'E'.
+
+  DATA: lv_auart TYPE aufk-auart,
+        lv_werks TYPE aufk-werks,
+        lv_msg   TYPE string.
+
+  FIELD-SYMBOLS: <ls_caufvd> TYPE any,
+                 <lv_value>  TYPE any.
+
+  CHECK sy-tcode = lc_tcode_co11n.
+  CHECK afru-zzshift IS NOT INITIAL
+    AND afru-zzline  IS NOT INITIAL.
+
+* Order type / plant - kept by ZXCOFU23 (PBO exit)
+  lv_auart = gv_zz_auart.
+  lv_werks = gv_zz_werks.
+
+* Fallback - order header of CO11N main program SAPLCORU_S
+  IF lv_auart IS INITIAL OR lv_werks IS INITIAL.
+    ASSIGN (lc_caufvd) TO <ls_caufvd>.
+    IF sy-subrc = 0.
+      ASSIGN COMPONENT lc_comp_auart OF STRUCTURE <ls_caufvd> TO <lv_value>.
+      IF sy-subrc = 0.
+        lv_auart = <lv_value>.
+      ENDIF.
+      ASSIGN COMPONENT lc_comp_werks OF STRUCTURE <ls_caufvd> TO <lv_value>.
+      IF sy-subrc = 0.
+        lv_werks = <lv_value>.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  CHECK lv_auart IS NOT INITIAL
+    AND lv_werks IS NOT INITIAL.
+
+  PERFORM zf_get_prod_line_msg USING    lv_auart
+                                        lv_werks
+                                        afru-zzline
+                               CHANGING lv_msg.
+
+  IF lv_msg IS NOT INITIAL.
+    MESSAGE lv_msg TYPE lc_msg_e.
+  ENDIF.
+
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*& Form ZF_GET_PROD_LINE_MSG
+*&---------------------------------------------------------------------*
+* Returns the error text if IV_LINE is not allowed for Plant + Order
+* Type in ZTPP_PROD_LINE. Empty = allowed, or no entry maintained for
+* Plant + Order Type (no check).
+*----------------------------------------------------------------------*
+FORM zf_get_prod_line_msg USING    iv_auart TYPE aufk-auart
+                                   iv_werks TYPE aufk-werks
+                                   iv_line  TYPE afru-zzline
+                          CHANGING cv_msg   TYPE string.
+
+  TYPES: BEGIN OF lty_prod_line,
+           prod_line TYPE ztpp_prod_line-prod_line,
+           mstr_desc TYPE ztpp_addprodline-prod_line_desc,
+           comb_desc TYPE ztpp_prod_line-prod_line_desc,
+           line_no   TYPE i,
+         END OF lty_prod_line.
+
+  CONSTANTS: lc_digits TYPE char10 VALUE '0123456789',
+             lc_ph1    TYPE char2  VALUE '&1',
+             lc_ph2    TYPE char2  VALUE '&2',
+             lc_ph3    TYPE char2  VALUE '&3'.
+
+  DATA: lt_prod_line TYPE STANDARD TABLE OF lty_prod_line,
+        lv_lines     TYPE i,
+        lv_str       TYPE string,
+        lv_text      TYPE ztpp_addprodline-prod_line_desc,
+        lv_entry     TYPE string,
+        lv_list      TYPE string.
+
+  FIELD-SYMBOLS <ls_prod_line> TYPE lty_prod_line.
+
+  CLEAR cv_msg.
+
+* Allowed lines for Plant + Order Type, with text from line master
+  SELECT a~prod_line      AS prod_line
+         b~prod_line_desc AS mstr_desc
+         a~prod_line_desc AS comb_desc
+    INTO CORRESPONDING FIELDS OF TABLE lt_prod_line
+    FROM ztpp_prod_line AS a
+    LEFT OUTER JOIN ztpp_addprodline AS b
+      ON b~prod_line = a~prod_line
+    WHERE a~werks = iv_werks
+      AND a~auart = iv_auart.
+  CHECK sy-subrc = 0.               "nothing maintained -> no check
+
+  SORT lt_prod_line BY prod_line.
+  READ TABLE lt_prod_line TRANSPORTING NO FIELDS
+       WITH KEY prod_line = iv_line
+       BINARY SEARCH.
+  CHECK sy-subrc <> 0.              "line allowed -> no message
+
+* Numeric order for the message: 1, 2, ... 9, 10, 11
+  LOOP AT lt_prod_line ASSIGNING <ls_prod_line>.
+    lv_str = <ls_prod_line>-prod_line.
+    IF lv_str CO lc_digits.
+      <ls_prod_line>-line_no = lv_str.
+    ENDIF.
+  ENDLOOP.
+  SORT lt_prod_line BY line_no prod_line.
+
+* "1 UFLEX VOLUMETRIC, 2 UFLEX MULTIHEAD, 10 ..."
+  LOOP AT lt_prod_line ASSIGNING <ls_prod_line>.
+    CLEAR: lv_text, lv_entry.
+    lv_text = <ls_prod_line>-mstr_desc.
+    IF lv_text IS INITIAL.
+      lv_text = <ls_prod_line>-comb_desc.
+    ENDIF.
+    IF lv_text IS INITIAL.
+      lv_entry = <ls_prod_line>-prod_line.
+    ELSE.
+      CONCATENATE <ls_prod_line>-prod_line lv_text
+             INTO lv_entry SEPARATED BY space.
+    ENDIF.
+    IF lv_list IS INITIAL.
+      lv_list = lv_entry.
+    ELSE.
+      CONCATENATE lv_list lv_entry INTO lv_list SEPARATED BY `, `.
+    ENDIF.
+  ENDLOOP.
+
+  DESCRIBE TABLE lt_prod_line LINES lv_lines.
+  IF lv_lines = 1.
+    cv_msg = 'Line &1 is allowed for Order Type &2, Plant &3.'(008).
+  ELSE.
+    cv_msg = 'Lines &1 are allowed for Order Type &2, Plant &3.'(009).
+  ENDIF.
+
+* Replace &3/&2 first so a description can never hit a placeholder
+  REPLACE FIRST OCCURRENCE OF lc_ph3 IN cv_msg WITH iv_werks.
+  REPLACE FIRST OCCURRENCE OF lc_ph2 IN cv_msg WITH iv_auart.
+  REPLACE FIRST OCCURRENCE OF lc_ph1 IN cv_msg WITH lv_list.
+
+ENDFORM.
+***EOC--UJWAL--09.12.2026 BA-5396 UAT
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+"BOC SA #SR-75048 31/07/25
+PROCESS BEFORE OUTPUT.
+* MODULE STATUS_0910.        "Custom screen for shift&line field
+
+
+PROCESS AFTER INPUT.
+* MODULE USER_COMMAND_0910.
+***BOC--UJWAL--09.12.2026 BA-5396 UAT
+  CHAIN.
+    FIELD afru-zzshift.
+    FIELD afru-zzline.
+    MODULE zm_check_prod_line.
+  ENDCHAIN.
+***EOC--UJWAL--09.12.2026 BA-5396 UAT
+"EOC SA #SR-75048 30/07/25
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+*&---------------------------------------------------------------------*
+*& Include          ZXCOFU23
+*& FM               EXIT_SAPLCORU_S_100  (CO11N - customer subscreen 0910)
+*&---------------------------------------------------------------------*
+*BREAK ltabap1.
+
+***BOC--UJWAL--09.12.2026 BA-5396 UAT
+*----------------------------------------------------------------------*
+* Production Line check moved to PAI of subscreen 0910
+* (module ZM_CHECK_PROD_LINE, include ZXCOFZZZ) so that the error
+* blocks Save (BU) and Goods Movements (MB03) until it is corrected.
+* Here only the order type / plant of the current order are kept.
+*----------------------------------------------------------------------*
+  gv_zz_auart = is_caufvd-auart.          "Order type
+  gv_zz_werks = is_caufvd-werks.          "Plant
+***EOC--UJWAL--09.12.2026 BA-5396 UAT
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ***BOC--UJWAL--02.12.2026 BA-5396
    CHAIN.
      FIELD ZTPP_PROD_LINE-WERKS.
