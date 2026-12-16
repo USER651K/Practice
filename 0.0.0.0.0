@@ -1,3 +1,104 @@
+             stlan                TYPE mast-stlan,
+***BOC--UJWAL--16.12.2026--BA-5907
+             stlal                TYPE mast-stlal,
+***EOC--UJWAL--16.12.2026--BA-5907
+             andat                TYPE mast-andat,
+
+
+
+      lv_stlan   TYPE mast-stlan,
+***BOC--UJWAL--16.12.2026--BA-5907
+      lv_stlal   TYPE mast-stlal,
+***EOC--UJWAL--16.12.2026--BA-5907
+
+
+
+
+                  s_stlan FOR lv_stlan,
+***BOC--UJWAL--16.12.2026--BA-5907
+                  s_stlal FOR lv_stlal,
+***EOC--UJWAL--16.12.2026--BA-5907
+
+
+
+
+    DATA: lr_matnr TYPE RANGE OF mara-matnr.
+***BOC--UJWAL--16.12.2026--BA-5907
+    DATA: lv_stlst TYPE stko-stlst.
+***EOC--UJWAL--16.12.2026--BA-5907
+
+
+
+
+         AND stlan IN @s_stlan
+***BOC--UJWAL--16.12.2026--BA-5907
+         AND stlal IN @s_stlal
+***EOC--UJWAL--16.12.2026--BA-5907
+         AND spras EQ @sy-langu.
+*         AND stlnr IN @s_stlnr
+*         AND stlal IN @s_stlal.
+
+
+
+
+
+***BOC--UJWAL--16.12.2026--BA-5907
+        DATA(ls_stko) = VALUE #( gt_stko[ 1 ] OPTIONAL ).
+        lv_stlst = ls_stko-stlst.
+*       Skip the BOM if its status is not in the user's selection
+        IF lv_stlst NOT IN s_stlyst.
+          CONTINUE.
+        ENDIF.
+***EOC--UJWAL--16.12.2026--BA-5907
+
+
+
+
+
+***BOC--UJWAL--16.12.2026--BA-5907--Moved above
+*          DATA(ls_stko) = VALUE #( gt_stko[ 1 ] OPTIONAL ).
+***EOC--UJWAL--16.12.2026--BA-5907
+
+
+
+
+
+            gs_final-stlan = ls_mast-stlan.
+***BOC--UJWAL--16.12.2026--BA-5907
+            gs_final-stlal = ls_mast-stlal.
+***EOC--UJWAL--16.12.2026--BA-5907
+
+
+
+
+
+***BOC--UJWAL--16.12.2026--BA-5907
+        WHEN 'STLAL'.
+          lo_col_tab->set_long_text( 'BOM Alternative' ).
+          lo_col_tab->set_medium_text( 'BOM Alternative' ).
+          lo_col_tab->set_short_text( 'BOM Alt.' ).
+          lo_col_tab->set_output_length('16').
+***EOC--UJWAL--16.12.2026--BA-5907
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 *&---------------------------------------------------------------------*
 *& Form ZF_VALIDATE_ADD_PRODLINE
 *&---------------------------------------------------------------------*
