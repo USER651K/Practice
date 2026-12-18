@@ -1,4 +1,137 @@
-             stlan                TYPE mast-stlan,
+*BOC--Ujwal.
+         andat TYPE plpo-andat,
+         aedat TYPE plpo-aedat,
+*EOC--Ujwal.
+*BOC--Ujwal--BA-6432--18.12.2026.
+         ltxa1 TYPE plpo-ltxa1,
+         pvzkn TYPE plpo-pvzkn,
+         phflg TYPE plpo-phflg,
+         phseq TYPE plpo-phseq,
+*EOC--Ujwal--BA-6432--18.12.2026.
+       END OF ty_plpo,
+
+
+
+
+
+         vornr      TYPE plpo-vornr,
+*BOC--Ujwal--BA-6432--18.12.2026.
+         ltxa1      TYPE plpo-ltxa1,
+         sup_vornr  TYPE plpo-vornr,
+         phflg      TYPE plpo-phflg,
+         phseq      TYPE plpo-phseq,
+*EOC--Ujwal--BA-6432--18.12.2026.
+         bmsch      TYPE plpo-bmsch,
+
+
+
+
+*BOC--Ujwal--BA-6432--18.12.2026.
+  DATA: ls_plpo_sup TYPE ty_plpo.     "Superordinate operation
+*EOC--Ujwal--BA-6432--18.12.2026.
+
+
+
+
+
+              lar06 vgw06 vge06
+              andat aedat "Added andat, aedat BY Ujwal.
+              ltxa1 pvzkn phflg phseq      "BA-6432 Ujwal 18.12.2026
+         FROM plpo
+
+
+
+
+
+      lv_arbid = gs_plpo-arbid.
+
+*BOC--Ujwal--BA-6432--18.12.2026.
+      gs_alv-ltxa1 = gs_plpo-ltxa1.
+      gs_alv-phflg = gs_plpo-phflg.
+      gs_alv-phseq = gs_plpo-phseq.
+
+*     Phase operation: take Work Center of Superordinate Operation
+      IF gs_plpo-pvzkn IS NOT INITIAL.
+        CLEAR ls_plpo_sup.
+        READ TABLE gt_plpo INTO ls_plpo_sup
+             WITH KEY plnty = gs_plpo-plnty
+                      plnnr = gs_plpo-plnnr
+                      plnkn = gs_plpo-pvzkn
+             BINARY SEARCH.
+        IF sy-subrc = 0.
+          gs_alv-sup_vornr = ls_plpo_sup-vornr.
+          IF ls_plpo_sup-arbid IS NOT INITIAL.
+            lv_arbid = ls_plpo_sup-arbid.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+*EOC--Ujwal--BA-6432--18.12.2026.
+
+      IF lv_arbid IS NOT INITIAL.
+        READ TABLE gt_crhd INTO gs_crhd
+
+
+
+
+
+      go_column->set_long_text( 'Standard Value 6 Unit' ).
+
+*BOC--Ujwal--BA-6432--18.12.2026.
+      go_column = go_columns->get_column( 'LTXA1' ).
+      go_column->set_short_text( 'Op. Desc' ).
+      go_column->set_medium_text( 'Operation Desc' ).
+      go_column->set_long_text( 'Operation Description' ).
+
+      go_column = go_columns->get_column( 'SUP_VORNR' ).
+      go_column->set_short_text( 'Sup. Oper' ).
+      go_column->set_medium_text( 'Superordinate Op' ).
+      go_column->set_long_text( 'Superordinate Operation' ).
+
+      go_column = go_columns->get_column( 'PHFLG' ).
+      go_column->set_short_text( 'Phase Ind' ).
+      go_column->set_medium_text( 'Phase Indicator' ).
+      go_column->set_long_text( 'Phase Indicator' ).
+
+      go_column = go_columns->get_column( 'PHSEQ' ).
+      go_column->set_short_text( 'CtrlRecDst' ).
+      go_column->set_medium_text( 'Ctrl Rec Destination' ).
+      go_column->set_long_text( 'Control Recipe Destination' ).
+*EOC--Ujwal--BA-6432--18.12.2026.
+
+      go_column = go_columns->get_column( 'PLNTY' ).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+stlan                TYPE mast-stlan,
 ***BOC--UJWAL--16.12.2026--BA-5907
              stlal                TYPE mast-stlal,
 ***EOC--UJWAL--16.12.2026--BA-5907
