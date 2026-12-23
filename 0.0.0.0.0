@@ -1,3 +1,21 @@
+*BOC--UJWAL--23.12.2026  Total gross weight per shipment (main items only)
+    CLEAR gt_shp_wt.
+    SELECT t~tknum, SUM( l~brgew ) AS brgew
+      FROM vttp AS t
+      INNER JOIN lips AS l ON l~vbeln = t~vbeln
+      WHERE t~tknum IN @lr_tknum
+        AND l~posnr < '900000'
+      GROUP BY t~tknum
+      INTO CORRESPONDING FIELDS OF TABLE @gt_shp_wt.
+*EOC--UJWAL--23.12.2026
+
+
+
+
+
+
+
+
 *BOC--Ujwal.
          andat TYPE plpo-andat,
          aedat TYPE plpo-aedat,
