@@ -1,3 +1,21 @@
+*BOC--UJWAL--23.12.2026
+*--- Shipment Freight = TNDR_MAXP * Item gross weight / Shipment gross weight
+        CLEAR: ls_vttk, ls_shp_wt.
+        READ TABLE gt_vttk INTO ls_vttk
+             WITH KEY tknum = ls_vttp-tknum BINARY SEARCH.
+        READ TABLE gt_shp_wt INTO ls_shp_wt
+             WITH TABLE KEY tknum = ls_vttp-tknum.
+        IF ls_vttk-tndr_maxp > 0 AND ls_shp_wt-brgew > 0.
+          gs_output-ship_cost_frt = ls_vttk-tndr_maxp * lv_item_brgew / ls_shp_wt-brgew.
+        ENDIF.
+*EOC--UJWAL--23.12.2026
+
+
+
+
+
+
+
 *BOC--UJWAL--23.12.2026  Total gross weight per shipment (main items only)
     CLEAR gt_shp_wt.
     SELECT t~tknum, SUM( l~brgew ) AS brgew
